@@ -1,6 +1,6 @@
 // Everything the learner creates lives in this browser only (IndexedDB): one record per language, plus shared settings.
 import { cur } from './cur.js'; import { LANGS } from './langs.js';
-let db; const DEF = { cards: {}, known: {}, lessons: {}, texts: [], days: {}, hist: {}, count: [0, 0], tab: '' }, SET = { train: true, stress: true, kb: true, mode: 'gender', fs: 1.2, theme: 'auto', rate: .9 };
+let db; const DEF = { cards: {}, known: {}, lessons: {}, texts: [], days: {}, hist: {}, count: [0, 0], tests: [], tab: '' }, SET = { train: true, stress: true, kb: true, mode: 'gender', fs: 1.2, theme: 'auto', rate: .9 };
 const make = (d, set) => { const { set: _, ...x } = d || {}; return { ...structuredClone(DEF), ...x, set: { ...SET, ...(set || {}) } }; };
 export let S = make();
 const req = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });

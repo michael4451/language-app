@@ -1,9 +1,9 @@
 // The app for one language. main.js starts it; everything specific to the language comes from lang/xx/index.js.
 import { cur as CODE } from './cur.js'; import { LANGS } from './langs.js';
-import { S, load, save, restore, backup, everything, theme, studied, streak, addCard, gradeCard, nextIvl, due, hook } from './store.js';
-import { use, setTop, vocab, snap, progressPage, levelCard, nextWords, drawHistory } from './progress.js';
-import { swReady, getFile, packs, download, removePack, packStatus } from './offline.js'; import { homeHtml } from './home.js';
-const { Lexicon, tokenize, sentences, analyse, loadModel, describe, resolveAll, gloss, POSNAME, POS, tables, front, stripArticle, facts, show, hint, surface, APP, LESSONS, STORIES } = await import(`../lang/${CODE}/index.js`); use(APP);
+import { S, load, save, restore, backup, everything, theme, studied, streak, addCard, gradeCard, nextIvl, due, hook, today } from './store.js';
+import { use, setTop, vocab, snap, progressPage, levelCard, nextWords, testWords, drawHistory } from './progress.js';
+import { swReady, getFile, packs, download, removePack, packStatus } from './offline.js'; import { homeHtml, N } from './home.js';
+const { Lexicon, tokenize, sentences, analyse, loadModel, describe, resolveAll, gloss, POSNAME, POS, tables, front, stripArticle, facts, show, hint, surface, APP, LESSONS, STORIES } = await import(`../lang/${CODE}/index.js`), { EASY } = await import(`../lang/${CODE}/easy.js`); use(APP);
 const DATA = `lang/${CODE}/data/`, UPDATED = 'word-by-word-updated';
 
 const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)], main = $('#main'), panel = $('#panel');
@@ -168,7 +168,8 @@ const pages = {
     <h2>Sources</h2><p class="small">${APP.sources}</p>`;
   },
   quiz(id) { const l = LESSONS.find(x => x.id === id); if (!l) return missing(); startQuiz(l); return ''; },
-  review() { startReview(); return ''; }
+  review() { startReview(); return ''; },
+  test() { if (!lex || !vocab()) return '<p class="muted">Loading the dictionary…</p>'; startTest(); return ''; }
 };
 const missing = () => '<h1>Not found</h1><p>This page or article is no longer available. <a href="#/read">See all texts</a></p>';
 const LEG = { mine: 'Dotted underline: a word you haven’t marked yet. Highlighted: in your flashcards.', gender: '<b class="k-m">Blue: masculine nouns</b>, <b class="k-f">red: feminine nouns</b>' + (APP.neuter ? ', <b class="k-v">green: neuter nouns</b>' : ''), types: '<b class="k-m">Nouns</b>, <b class="k-v">verbs</b>, <b class="k-f">adjectives and adverbs</b>; grammar words in grey', off: '' };
@@ -230,13 +231,46 @@ function showR() {
   ${R.show ? `<p class="muted">How well did you remember it?</p><div class="row">${['Forgot', 'Hard', 'Good', 'Easy'].map((t, g) => `<button data-g="${g}" class="${g === 2 ? 'pri' : ''}">${t} <span class="small">${iv(g)}</span></button>`).join('')}</div>` : '<button class="pri" data-act="show">Show answer</button>'}</div>`; paint(); $(R.show ? '[data-g="2"]' : '[data-act=show]').focus();
 }
 
+// ---------- word test ----------
+// 20 random words from the level the learner is working towards, each with four meanings to choose from
+const easy = (w, e) => mainEntry(w)?.p === e.p && EASY[w] || '';
+let V = null; const TESTPOS = /^(noun|verb|adj|adv|num|intj|det)$/;
+const partsOf = g => g.toLowerCase().split(/[,;/]/).map(x => x.replace(/^\s*(to |a |an |the )/, '').trim()).filter(Boolean);
+const meaning = w => { const e = mainEntry(w); if (!e || !TESTPOS.test(e.p) || APP.skipNext?.includes(w) || EASY[w] === '' || !/[aeiouyäöüàâéèêëîïôûœаеёиоуыэюя]/i.test(w)) return null; if (EASY[w]) return { w, e, g: EASY[w], parts: partsOf(EASY[w]) };
+  const g = gloss({ lemma: w, pos: e.p, entry: e }, { n: w }).replace(/\s*\[[^\]]*\]/g, '').trim().replace(/\.$/, '');
+  return g && g.length < 45 && !/^\(|^(used|expresses|indicates|emphasi[sz]es)\b|[?+:]|\.\.|…/i.test(g) && !/\b(form|plural|singular|spelling|participle|degree|abbreviation|synonym|adverb|nominalization|gerund|equivalent) of\b|^see /i.test(g) && (g.split('(').length === g.split(')').length) ? { w, e, g, parts: partsOf(g) } : null; };
+function startTest() {
+  const { lv, words } = testWords(), pool = shuffle(words), items = [], spare = []; for (const w of pool) { if (items.length === 20 && spare.length > 250) break; const m = meaning(w); if (m) (items.length < 20 ? items : spare).push(m); }
+  for (const m of items) { // wrong answers: same word type, and nothing that is also a meaning of the word
+    const own = new Set(lex.entries(m.w).flatMap(e => e.s.flatMap(x => partsOf(x[0].replace(/\([^)]*\)/g, ''))))), used = new Set(m.parts), wrong = [];
+    for (const same of [true, false]) for (const x of shuffle(spare)) { if (wrong.length === 3) break; if (same && x.e.p !== m.e.p || x.parts.some(p => used.has(p) || own.has(p))) continue; wrong.push(x.g); x.parts.forEach(p => used.add(p)); }
+    m.o = shuffle([m.g, ...wrong]); }
+  V = { lv, items, i: 0 }; setTimeout(showTest);
+}
+const asCard = m => acc(front(m.w, m.e.p, m.e));
+function showTest() {
+  if (!V) return; const { items, i } = V, m = items[i], done = m.a !== undefined;
+  main.innerHTML = `<div class="quiz"><h1 class="small muted" style="font:600 1rem var(--ui)">Word test, ${V.lv} words: ${i + 1} of ${items.length}</h1><div class="prog" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${i}" style="margin-top:.6rem"><i style="width:${100 * i / items.length}%"></i></div><p class="muted">What does this mean?</p>
+  <div class="row"><p class="qq" lang="${APP.code}" style="font-size:1.9rem;margin:.2rem 0 1rem">${esc(asCard(m))}</p>${sayBtn(m.w)}</div><div class="opts">${m.o.map((o, j) => `<button data-vt="${j}" ${done ? 'disabled style="opacity:1"' : ''} class="${done && o === m.g ? 'ok' : done && j === m.a ? 'no' : ''}">${esc(o)}</button>`).join('')}${done ? '' : '<button data-vt="-1" class="muted">I don’t know</button>'}</div>
+  <div aria-live="polite">${done ? `<div class="fb ${m.ok ? 'ok' : 'no'}"><b>${m.ok ? 'Correct.' : m.a < 0 ? 'Now you know:' : 'Not quite.'}</b>${m.ok ? '' : ` It means <b>${esc(m.g)}</b>.`}</div><button class="pri" data-act="vnext">${i + 1 < items.length ? 'Continue' : 'See your result'}</button>` : ''}</div><p class="small" style="margin-top:2rem"><a href="#/progress">Stop the test</a></p></div>`;
+  if (done) $('[data-act=vnext]').focus(); else scrollTo(0, 0);
+}
+function testResult() {
+  const { items, lv } = V, ok = items.filter(m => m.ok), miss = items.filter(m => !m.ok), row = m => `<li class="item"><span>${sayBtn(m.w)}</span><span><a class="t" lang="${APP.code}" href="#/dict/${encodeURIComponent(m.w)}">${esc(asCard(m))}</a><span class="d">${esc(m.g)}</span></span></li>`, fresh = ok.filter(m => !S.known[m.w]).length;
+  if (!V.saved) { V.saved = 1; S.tests = [...S.tests, { d: today(), ok: ok.length, n: items.length, lv }].slice(-100); studied(); }
+  main.innerHTML = `<div class="quiz"><h1>${ok.length} of ${items.length} right</h1><p class="muted">Random words from the ${N(testWords().words.length)} most common ones, the range for ${lv}.</p>
+  ${miss.length ? `<h2>To learn (${miss.length})</h2><ul class="list">${miss.map(row).join('')}</ul><p>${V.added ? '<span class="muted">These are in your flashcards.</span>' : '<button class="pri" data-act="vmiss">Add these to flashcards</button>'}</p>` : ''}
+  ${ok.length ? `<h2>You knew (${ok.length})</h2><ul class="list">${ok.map(row).join('')}</ul><p>${fresh ? `<button data-act="vknow">Count ${fresh === 1 ? 'this' : `these ${fresh}`} as learned</button>` : '<span class="muted">These count as learned.</span>'}</p>` : ''}
+  <p class="row" style="margin-top:2rem"><button data-act="vagain">Test 20 more</button><a class="btn" href="#/progress">Back to progress</a></p></div>`;
+}
+
 // ---------- routing ----------
 let route = [];
 function go(keep) {
   route = location.hash.replace(/^#\/?/, '').split('/').map(x => { try { return decodeURIComponent(x); } catch { return x; } }); const p = pages[route[0]] ? route[0] : 'learn';
   if (p === 'text' && !news.loaded && !STORIES.some(s => s.id === route[1])) newsReady.then(() => { news.loaded = 1; go(); });
-  Q = R = null; TX = []; closePanel(); 'speechSynthesis' in window && speechSynthesis.cancel(); main.innerHTML = pages[p](route[1]);
-  const nav = { lesson: 'learn', quiz: 'learn', text: 'read', review: 'words', progress: 'words' }[p] || p; $$('[data-nav]').forEach(a => a.dataset.nav === nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  Q = R = V = null; TX = []; closePanel(); 'speechSynthesis' in window && speechSynthesis.cancel(); main.innerHTML = pages[p](route[1]);
+  const nav = { lesson: 'learn', quiz: 'learn', text: 'read', review: 'words', progress: 'words', test: 'words' }[p] || p; $$('[data-nav]').forEach(a => a.dataset.nav === nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   after(p); if (!keep) scrollTo(0, 0);
 }
 function after(p) {
@@ -244,8 +278,8 @@ function after(p) {
   const bm = $('#bm'); if (bm) bm.href = bookmarklet(); if (p === 'more') offline(); if (p === 'languages') languages(); if (p === 'progress') { drawHistory($('#hist')); showNext(); }
 }
 const mainEntry = w => { const rk = e => e.p === 'det' ? 0 : (e.r || 1e9) * (e.p === 'adj' ? .5 : 1); return lex.entries(w).sort((a, b) => rk(a) - rk(b))[0]; }; // an adjective often doubles as a noun: prefer the adjective. Determiners come first
-function showNext() { const el = $('#nextw'); if (!el || !lex || !vocab()) return; const ws = nextWords(10, w => !APP.skipNext?.includes(w) && /^(noun|verb|adj|adv|num|intj|det)$/.test(mainEntry(w)?.p)); el.innerHTML = ws.length ? `<ul class="list">${ws.map(w => { const e = mainEntry(w); return `<li class="item"><span>${sayBtn(w)}</span><span><a class="t" lang="${APP.code}" href="#/dict/${encodeURIComponent(w)}">${esc(acc(front(w, e.p, e)))}</a><span class="d">${esc(e.s[0][0])}</span></span><button data-know="${esc(w)}" aria-label="I know ${esc(w)}">I know it</button></li>`; }).join('')}</ul><p><button class="pri" data-act="addnext">Add ${ws.length > 1 ? `these ${ws.length} words` : 'this word'} to flashcards</button></p>` : '<p>You’ve started every one of the 5,000 most common words.</p>'; }
-const newCard = (w, e) => addCard(w + '|' + e.p, { fr: front(w, e.p, e), en: e.s.slice(0, 2).map(x => x[0]).join('; ') });
+function showNext() { const el = $('#nextw'); if (!el || !lex || !vocab()) return; const ws = nextWords(10, w => !APP.skipNext?.includes(w) && /^(noun|verb|adj|adv|num|intj|det)$/.test(mainEntry(w)?.p)); el.innerHTML = ws.length ? `<ul class="list">${ws.map(w => { const e = mainEntry(w); return `<li class="item"><span>${sayBtn(w)}</span><span><a class="t" lang="${APP.code}" href="#/dict/${encodeURIComponent(w)}">${esc(acc(front(w, e.p, e)))}</a><span class="d">${esc(easy(w, e) || e.s[0][0])}</span></span><button data-know="${esc(w)}" aria-label="I know ${esc(w)}">I know it</button></li>`; }).join('')}</ul><p><button class="pri" data-act="addnext">Add ${ws.length > 1 ? `these ${ws.length} words` : 'this word'} to flashcards</button></p>` : '<p>You’ve started every one of the 5,000 most common words.</p>'; }
+const newCard = (w, e) => addCard(w + '|' + e.p, { fr: front(w, e.p, e), en: easy(w, e) || e.s.slice(0, 2).map(x => x[0]).join('; ') });
 function bookmarklet() {
   const app = location.origin + location.pathname + '?lang=' + CODE;
   const f = `(function(){var d=document,bad='aside,nav,footer,header,figure,form,button,[role=dialog],[class*=cookie],[class*=consent],[class*=newsletter]';function lk(e){return Array.prototype.reduce.call(e.querySelectorAll('a'),function(s,a){return s+a.innerText.length},e.closest('a')?1e6:0)}function ps(r){return Array.prototype.filter.call(r.querySelectorAll('p,h2,h3'),function(e){var c=e.closest(bad);return (!c||c==d.body||c==d.documentElement)&&e.offsetParent!==null&&lk(e)<0.6*e.innerText.length&&e.innerText.trim().length>(e.tagName=='P'?30:3)})}var best=[],n=0;Array.prototype.forEach.call(d.querySelectorAll('article,main,[itemprop=articleBody],body'),function(r){var a=ps(r),t=a.reduce(function(s,e){return s+e.innerText.length},0)*(r==d.body?0.6:1);if(t>n){n=t;best=a}});if(!best.length){alert('No article text found on this page.');return}var h=Array.prototype.find.call(d.querySelectorAll('h1'),function(e){return e.innerText.trim().length>8});var o={t:(h?h.innerText:d.title).trim(),url:location.href.split('?')[0],src:location.hostname.replace('www.',''),b:best.map(function(e){return e.tagName=='P'?{t:e.innerText.trim()}:{h:1,t:e.innerText.trim()}})};window.open('${app}#import='+encodeURIComponent(JSON.stringify(o)),'_blank')})()`;
@@ -272,6 +306,9 @@ async function languages() { const all = await everything(), p = await packs(); 
 // ---------- events ----------
 let playing = 0;
 const acts = {
+  vnext() { V.i++; if (V.i < V.items.length) showTest(); else { testResult(); scrollTo(0, 0); } }, vagain() { go(); },
+  vmiss() { const m = V.items.filter(x => !x.ok); for (const { w, e } of m) { if (!newCard(w, e)) { const c = S.cards[w + '|' + e.p]; delete S.known[w]; c.ivl = 0; c.due = Date.now(); } } V.added = 1; save(); toast(`${m.length} word${m.length > 1 ? 's' : ''} in your flashcards`); testResult(); },
+  vknow() { const m = V.items.filter(x => x.ok); for (const { w } of m) S.known[w] = 1; save(); toast('Counted as learned'); testResult(); },
   close: closePanel, refresh: refreshApp, show() { R.show = true; showR(); }, nextq() { Q.lock = false; Q.i++; showQ(); }, chk() { const a = Q.items[Q.i][1]; verdict(norm(Q.p.map(j => Q.w[j]).join(' ')) === norm(a), a); },
   card() { const { r, T } = cur, id = r.lemma + '|' + r.pos; if (S.cards[id]) { delete S.cards[id]; save(); } else { const s = srcText(T); addCard(id, { fr: front(r.lemma, r.pos, r.entry), en: r.entry.s.slice(0, 2).map(x => x[0]).join('; '), sen: s.length < 220 ? s : '' }); toast(`Added “${front(r.lemma, r.pos, r.entry)}”`); } refresh(); },
   known() { const l = cur.r.lemma; if (S.known[l]) delete S.known[l]; else S.known[l] = 1; save(); refresh(); },
@@ -289,6 +326,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-k],button,a#bm'); if (!b) return; const d = b.dataset;
   if (b.id === 'bm') { e.preventDefault(); return toast('Drag this to your bookmarks bar instead of clicking it.'); }
   if (d.k) return openWord(d.k); if (d.word) return openWord(d.word); if (d.say) return say(d.say); if (d.slow) return say(d.slow, true); if (d.act) return acts[d.act](b);
+  if (d.vt !== undefined) { const m = V.items[V.i]; if (m.a !== undefined) return; m.a = +d.vt; m.ok = m.o[m.a] === m.g; return showTest(); }
   if (d.pk) return packButton(b, d.pk); if (d.tab) { S.tab = d.tab; save(); return go(true); }
   if (d.mode) { S.set.mode = d.mode; save(); $('.reader').className = 'reader m-' + d.mode; $$('[data-mode]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#lg').innerHTML = LEG[d.mode]; return; }
   if (d.en !== undefined) { b.outerHTML = `<span class="muted small" style="display:block;font-family:var(--ui)">${esc(d.en)}</span>`; return; }
@@ -314,6 +352,7 @@ const stored = await load(); theme(); intake(); go(); if (!stored) toast('This b
 try { if (sessionStorage.getItem(UPDATED)) { sessionStorage.removeItem(UPDATED); toast('Updated to the latest version.'); } } catch {}
 navigator.storage?.persist?.();
 lexReady.then(() => { if (['words', 'review'].includes(route[0]) && APP.stress) go(true); if (route[0] === 'dict') { const q = $('#q'); $('#res').innerHTML = dictRes(q.value); } after(route[0]); }).catch(() => {});
+Promise.all([lexReady, topReady]).then(() => { if (route[0] === 'test' && !V) go(true); }).catch(() => {});
 topReady.then(() => { if (['learn', 'progress', ''].includes(route[0])) go(true); }).catch(() => {});
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => drawHistory($('#hist')), 150); });
 newsReady.then(() => { news.loaded = 1; if (route[0] === 'read' && S.tab !== 'mine') go(true); });

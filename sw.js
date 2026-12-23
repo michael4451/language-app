@@ -5,7 +5,7 @@
  "index.html": "56da56c47aab",
  "manifest.webmanifest": "b78f64f4d065",
  "css/app.css": "cc2b34746e26",
- "js/app.js": "898f3866492c",
+ "js/app.js": "17517fce925d",
  "js/cur.js": "ff643883ed27",
  "js/grammar.js": "4c322add6c1a",
  "js/home.js": "f69491e6caa2",
@@ -13,8 +13,8 @@
  "js/main.js": "8de0681ae36c",
  "js/nlp.js": "836b977dcecf",
  "js/offline.js": "f463a5d62d3d",
- "js/progress.js": "2e93566b5394",
- "js/store.js": "ec4bc13f909d",
+ "js/progress.js": "8a6a82f5043e",
+ "js/store.js": "be3165e3d85e",
  "icons/icon-192.png": "aad87fed6d14",
  "icons/icon-512.png": "3c36f2ead3fc",
  "lang/de/config.js": "f987133be8ec",
@@ -23,6 +23,7 @@
  "lang/de/data/infl.txt": "0c2a6a17eab9",
  "lang/de/data/model.bin": "85348b4ee8da",
  "lang/de/data/top.txt": "0f96ae591108",
+ "lang/de/easy.js": "4763ecd9c6dc",
  "lang/de/index.js": "e372f576ae52",
  "lang/de/lang.js": "d88f2496f553",
  "lang/de/lessons.js": "3a6d2d5aad89",
@@ -33,6 +34,7 @@
  "lang/fr/data/infl.txt": "1e79b537fa46",
  "lang/fr/data/model.bin": "06f823188177",
  "lang/fr/data/top.txt": "9b862bd92486",
+ "lang/fr/easy.js": "ee2110f9d875",
  "lang/fr/grammar.js": "88e2987df34c",
  "lang/fr/index.js": "ab037bf34c68",
  "lang/fr/lessons.js": "ed760ce191f3",
@@ -44,10 +46,11 @@
  "lang/ru/data/infl.txt": "2b10bc6ea61a",
  "lang/ru/data/model.bin": "35d54a58259f",
  "lang/ru/data/top.txt": "59c0d1979935",
+ "lang/ru/easy.js": "c24316cfd998",
  "lang/ru/index.js": "e372f576ae52",
  "lang/ru/lang.js": "77e9e46bf557",
  "lang/ru/lessons.js": "8c47ad9daa7e",
- "lang/ru/notes.js": "3dc03c8fcc93"
+ "lang/ru/notes.js": "21f2b2874a67"
 };/*END*/
 const CACHE = 'word-by-word', base = new URL('./', self.location).href, pack = p => (p.match(/^lang\/(\w+)\//) || [])[1] || '', isNews = p => /^lang\/\w+\/data\/news\.json$/.test(p);
 const key = p => base + p + '?h=' + ASSETS[p], pathOf = u => u.slice(base.length).split(/[?#]/)[0];

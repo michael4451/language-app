@@ -15,6 +15,7 @@ No build step and no dependencies. Serve the folder with any static server and r
 | `js/app.js`, `progress.js`, `home.js`, `store.js`, `offline.js` | the app, the same for every language |
 | `js/nlp.js`, `js/grammar.js` | sentence analyser and explanations for German and Russian |
 | `lang/xx/index.js` | what a language provides: `config`, `lessons`, `notes` (tables, short facts), analyser and `data/` |
+| `lang/xx/easy.js` | everyday meanings used by the word test and suggested words, where the first dictionary sense misleads |
 | `lang/fr/nlp.js`, `lang/fr/grammar.js` | French has its own analyser, with its own trained model |
 | `tools/feeds.mjs` | news sources; add one only if its licence allows republishing |
 | `tools/fetch-news.mjs fr\|de\|ru` | collects articles; GitHub Actions runs it five times a day |

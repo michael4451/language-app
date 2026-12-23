@@ -17,6 +17,8 @@ export function vocab() {
   return { l: all.filter(v => v === 2).length, g: all.filter(v => v === 1).length, bands, other: out.size, more: more.size, st };
 }
 export const snap = () => { const v = vocab(); if (!v) return; S.count = [v.l, v.g]; if (v.l || v.g) S.hist[today()] = S.count; };
+// the words a test draws from: the most common ones, as many as the level being worked towards asks for
+export function testWords() { const v = vocab(), t = goal(v.l) || LAST; return { lv: t[0], words: top.slice(0, t[1]) }; }
 export function nextWords(n, ok) { const { st } = vocab(), a = []; for (let i = 0; i < top.length && a.length < n; i++) if (!st.has(i) && ok(top[i])) a.push(top[i]); return a; }
 
 const words = n => `${N(n)} word${n === 1 ? '' : 's'}`;
@@ -35,6 +37,7 @@ export function progressPage() {
   const v = vocab(); if (!v) return '<h1>Your progress</h1><p class="muted">Loading the word list…</p>';
   const t = goal(v.l), at = [...LEVELS].reverse().find(x => v.l >= x[1]), max = TOP;
   return `<h1>Your progress</h1><p class="lead">${at ? `${APP.typical ? 'Your vocabulary is typical of' : 'You know enough words for'} <b>${at[0]}</b>. ` : ''}${t ? `You’ve learned <b>${N(v.l)}</b> of the ${about(t)} words ${APP.typical ? 'typical of' : 'needed for'} <b>${t[0]}</b>, so ${words(t[1] - v.l)} to go.` : `You’ve learned ${words(v.l)}, more than the highest level here asks for.`}</p>
+  <p class="row"><a class="btn pri" href="#/test">Test 20 random words</a>${S.tests.length ? `<span class="muted small">Last test: ${S.tests[S.tests.length - 1].ok} of ${S.tests[S.tests.length - 1].n} right (${S.tests[S.tests.length - 1].lv} words, ${day(S.tests[S.tests.length - 1].d)})</span>` : ''}</p>
   ${KEY}<div class="path" role="img" aria-label="${N(v.l)} words learned and ${N(v.g)} still learning, on a scale from 0 to ${N(max)} words">${meter(along(v.l), along(v.l + v.g) - along(v.l), 1)}${LEVELS.map(([n], i) => `<b style="left:${100 * (i + 1) / LEVELS.length}%"><span>${n}</span></b>`).join('')}</div>
   <h2>Each level</h2><p class="muted small">Words learned, out of the number ${APP.typical ? 'typical of' : 'needed for'} that level.${LEVELS.some(x => x[2]) ? ' “About” marks an estimate.' : ''}</p>
   <div class="rows">${LEVELS.map(L => `<span class="k">${L[0]}</span>${meter(v.l, v.g, L[1])}<span class="v">${pct(v.l, L[1])}%<span class="muted"> of ${about(L)}</span></span>`).join('')}</div>

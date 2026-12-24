@@ -5,7 +5,7 @@
  "index.html": "56da56c47aab",
  "manifest.webmanifest": "b78f64f4d065",
  "css/app.css": "cc2b34746e26",
- "js/app.js": "17517fce925d",
+ "js/app.js": "39c1745041d5",
  "js/cur.js": "ff643883ed27",
  "js/grammar.js": "4c322add6c1a",
  "js/home.js": "f69491e6caa2",

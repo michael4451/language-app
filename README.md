@@ -13,6 +13,7 @@ No build step and no dependencies. Serve the folder with any static server and r
 | `js/main.js` | starts the app: the home page (progress in every language), or the current language |
 | `js/langs.js` | the list of languages and their level targets |
 | `js/app.js`, `progress.js`, `home.js`, `store.js`, `offline.js` | the app, the same for every language |
+| `js/peek.js` | lesson titles and words for the home page, made by `tools/stamp.mjs` |
 | `js/nlp.js`, `js/grammar.js` | sentence analyser and explanations for German and Russian |
 | `lang/xx/index.js` | what a language provides: `config`, `lessons`, `notes` (tables, short facts), analyser and `data/` |
 | `lang/xx/easy.js` | everyday meanings used by the word test and suggested words, where the first dictionary sense misleads |

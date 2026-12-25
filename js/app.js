@@ -2,7 +2,7 @@
 import { cur as CODE } from './cur.js'; import { LANGS } from './langs.js';
 import { S, load, save, restore, backup, everything, theme, studied, streak, addCard, gradeCard, nextIvl, due, hook, today } from './store.js';
 import { use, setTop, vocab, snap, progressPage, levelCard, nextWords, testWords, drawHistory } from './progress.js';
-import { last } from './cur.js'; import { swReady, getFile, packs, download, removePack, packStatus } from './offline.js'; import { homeHtml, N, flag } from './home.js';
+import { last } from './cur.js'; import { swReady, getFile, packs, download, removePack, packStatus } from './offline.js'; import { homeHtml, N, flag, headlines } from './home.js';
 const { Lexicon, tokenize, sentences, analyse, loadModel, describe, resolveAll, gloss, POSNAME, POS, tables, front, stripArticle, facts, show, hint, surface, APP, LESSONS, STORIES } = await import(`../lang/${CODE}/index.js`), { EASY } = await import(`../lang/${CODE}/easy.js`); use(APP);
 const DATA = `lang/${CODE}/data/`, UPDATED = 'word-by-word-updated';
 
@@ -301,7 +301,7 @@ async function packButton(b, c) {
   if (b.dataset.has) { if (!confirm(`Remove ${LANGS[c].lang} from this device? Your progress is kept, and opening it later downloads it again.`)) return; await removePack(c); return offline(); }
   b.disabled = true; b.textContent = '0%'; try { await download(c, x => { b.textContent = Math.round(100 * x) + '%'; }); toast(`${LANGS[c].lang} now works offline`); } catch (e) { console.warn(e); toast('The download didn’t finish. Check your connection and try again.'); } offline();
 }
-async function home() { const all = await everything(), p = await packs(); if (pageNow === 'home') main.innerHTML = homeHtml(all, p, CODE, last); }
+async function home() { const all = await everything(), p = await packs(); const show = () => { if (pageNow === 'home') main.innerHTML = homeHtml(all, p, CODE, last); }; show(); await headlines(p); show(); }
 
 // ---------- events ----------
 let playing = 0;

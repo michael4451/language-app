@@ -1,8 +1,8 @@
 // The Progress page: how the learner's words compare with the vocabulary typical of each level.
 import { S, today } from './store.js';
-import { N, meter, goalOf } from './home.js';
+import { N, meter, goalOf, KEY, path } from './home.js';
 
-let APP, LEVELS, LAST, TOP; export function use(app) { APP = app; LEVELS = APP.levels; LAST = LEVELS[LEVELS.length - 1]; TOP = LAST[1]; }
+let APP, LEVELS, LAST; export function use(app) { APP = app; LEVELS = APP.levels; LAST = LEVELS[LEVELS.length - 1]; }
 const SURE = 7; // a card counts as learned once its next review is at least this many days away
 
 let top = null, pos = null;
@@ -23,9 +23,6 @@ export function nextWords(n, ok) { const { st } = vocab(), a = []; for (let i = 
 
 const words = n => `${N(n)} word${n === 1 ? '' : 's'}`;
 const pct = (a, b) => a >= b ? 100 : Math.floor(100 * a / b);
-const KEY = '<p class="key"><span>Learned</span><span class="k2">Still learning</span></p>';
-// on the path every level is equally wide, so the first ones stay readable
-const along = n => { let a = 0; for (let i = 0; i < LEVELS.length; i++) { const b = LEVELS[i][1]; if (n < b) return (i + (n - a) / (b - a)) / LEVELS.length; a = b; } return 1; };
 const about = x => (x[2] ? 'about ' : '') + N(x[1]);
 const goal = l => goalOf(LEVELS, l);
 
@@ -35,10 +32,10 @@ export function levelCard() { // summary on the Learn page
 }
 export function progressPage() {
   const v = vocab(); if (!v) return '<h1>Your progress</h1><p class="muted">Loading the word list…</p>';
-  const t = goal(v.l), at = [...LEVELS].reverse().find(x => v.l >= x[1]), max = TOP;
+  const t = goal(v.l), at = [...LEVELS].reverse().find(x => v.l >= x[1]);
   return `<h1>Your progress</h1><p class="lead">${at ? `${APP.typical ? 'Your vocabulary is typical of' : 'You know enough words for'} <b>${at[0]}</b>. ` : ''}${t ? `You’ve learned <b>${N(v.l)}</b> of the ${about(t)} words ${APP.typical ? 'typical of' : 'needed for'} <b>${t[0]}</b>, so ${words(t[1] - v.l)} to go.` : `You’ve learned ${words(v.l)}, more than the highest level here asks for.`}</p>
   <p class="row"><a class="btn pri" href="#/test">Test 20 random words</a>${S.tests.length ? `<span class="muted small">Last test: ${S.tests[S.tests.length - 1].ok} of ${S.tests[S.tests.length - 1].n} right (${S.tests[S.tests.length - 1].lv} words, ${day(S.tests[S.tests.length - 1].d)})</span>` : ''}</p>
-  ${KEY}<div class="path" role="img" aria-label="${N(v.l)} words learned and ${N(v.g)} still learning, on a scale from 0 to ${N(max)} words">${meter(along(v.l), along(v.l + v.g) - along(v.l), 1)}${LEVELS.map(([n], i) => `<b style="left:${100 * (i + 1) / LEVELS.length}%"><span>${n}</span></b>`).join('')}</div>
+  ${KEY}${path(LEVELS, v.l, v.g)}
   <h2>Each level</h2><p class="muted small">Words learned, out of the number ${APP.typical ? 'typical of' : 'needed for'} that level.${LEVELS.some(x => x[2]) ? ' “About” marks an estimate.' : ''}</p>
   <div class="rows">${LEVELS.map(L => `<span class="k">${L[0]}</span>${meter(v.l, v.g, L[1])}<span class="v">${pct(v.l, L[1])}%<span class="muted"> of ${about(L)}</span></span>`).join('')}</div>
   <h2>Common words first</h2><p class="muted small">The 5,000 most common ${APP.lang} words in groups of 1,000. The first groups help you most, because they appear in almost every sentence.</p>

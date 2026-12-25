@@ -10,7 +10,7 @@ No build step and no dependencies. Serve the folder with any static server and r
 
 | Path | Purpose |
 | --- | --- |
-| `js/main.js` | starts the app: the language page, or the current language |
+| `js/main.js` | starts the app: the home page (progress in every language), or the current language |
 | `js/langs.js` | the list of languages and their level targets |
 | `js/app.js`, `progress.js`, `home.js`, `store.js`, `offline.js` | the app, the same for every language |
 | `js/nlp.js`, `js/grammar.js` | sentence analyser and explanations for German and Russian |

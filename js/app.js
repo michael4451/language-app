@@ -2,7 +2,7 @@
 import { cur as CODE } from './cur.js'; import { LANGS } from './langs.js';
 import { S, load, save, restore, backup, everything, theme, studied, streak, addCard, gradeCard, nextIvl, due, hook, today } from './store.js';
 import { use, setTop, vocab, snap, progressPage, levelCard, nextWords, testWords, drawHistory } from './progress.js';
-import { swReady, getFile, packs, download, removePack, packStatus } from './offline.js'; import { homeHtml, N } from './home.js';
+import { last } from './cur.js'; import { swReady, getFile, packs, download, removePack, packStatus } from './offline.js'; import { homeHtml, N, flag } from './home.js';
 const { Lexicon, tokenize, sentences, analyse, loadModel, describe, resolveAll, gloss, POSNAME, POS, tables, front, stripArticle, facts, show, hint, surface, APP, LESSONS, STORIES } = await import(`../lang/${CODE}/index.js`), { EASY } = await import(`../lang/${CODE}/easy.js`); use(APP);
 const DATA = `lang/${CODE}/data/`, UPDATED = 'word-by-word-updated';
 
@@ -154,7 +154,7 @@ const pages = {
     ${c.length ? `<h2>Flashcards</h2><ul class="list">${c.reverse().slice(0, 400).map(([id, x]) => `<li class="item"><span>${sayBtn(x.fr)}</span><span><a class="t" lang="${APP.code}" href="#/dict/${encodeURIComponent(id.split('|')[0])}">${esc(acc(x.fr))}</a><span class="d">${esc(x.en)}</span></span><button data-rm="${esc(id)}" aria-label="Remove ${esc(x.fr)}">Remove</button></li>`).join('')}</ul>` : ''}`;
   },
   progress: progressPage,
-  languages: () => '<p class="muted">Loading…</p>',
+  home: () => '<p class="muted">Loading…</p>',
   dict(w) {
     return `<h1>Dictionary</h1><p class="muted">${APP.dictTip}</p><input id="q" type="search" aria-label="Search the dictionary" value="${esc(w || '')}" autocomplete="off" autocapitalize="off" spellcheck="false"><div id="res" style="margin-top:1.2rem">${lex ? dictRes(w || '') : '<p class="muted">Loading the dictionary…</p>'}</div>`;
   },
@@ -265,9 +265,9 @@ function testResult() {
 }
 
 // ---------- routing ----------
-let route = [];
+let route = [], pageNow = '';
 function go(keep) {
-  route = location.hash.replace(/^#\/?/, '').split('/').map(x => { try { return decodeURIComponent(x); } catch { return x; } }); const p = pages[route[0]] ? route[0] : 'learn';
+  route = location.hash.replace(/^#\/?/, '').split('/').map(x => { try { return decodeURIComponent(x); } catch { return x; } }); if (route[0] === 'languages') route[0] = 'home'; const p = pageNow = pages[route[0]] ? route[0] : 'learn'; document.body.classList.toggle('pick', p === 'home');
   if (p === 'text' && !news.loaded && !STORIES.some(s => s.id === route[1])) newsReady.then(() => { news.loaded = 1; go(); });
   Q = R = V = null; TX = []; closePanel(); 'speechSynthesis' in window && speechSynthesis.cancel(); main.innerHTML = pages[p](route[1]);
   const nav = { lesson: 'learn', quiz: 'learn', text: 'read', review: 'words', progress: 'words', test: 'words' }[p] || p; $$('[data-nav]').forEach(a => a.dataset.nav === nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
@@ -275,7 +275,7 @@ function go(keep) {
 }
 function after(p) {
   paint(); if (p === 'text') { const g = $('#lg'); if (g) g.innerHTML = LEG[S.set.mode]; coverage(); }
-  const bm = $('#bm'); if (bm) bm.href = bookmarklet(); if (p === 'more') offline(); if (p === 'languages') languages(); if (p === 'progress') { drawHistory($('#hist')); showNext(); }
+  const bm = $('#bm'); if (bm) bm.href = bookmarklet(); if (p === 'more') offline(); if (p === 'home') home(); if (p === 'progress') { drawHistory($('#hist')); showNext(); }
 }
 const mainEntry = w => { const rk = e => e.p === 'det' ? 0 : (e.r || 1e9) * (e.p === 'adj' ? .5 : 1); return lex.entries(w).sort((a, b) => rk(a) - rk(b))[0]; }; // an adjective often doubles as a noun: prefer the adjective. Determiners come first
 function showNext() { const el = $('#nextw'); if (!el || !lex || !vocab()) return; const ws = nextWords(10, w => !APP.skipNext?.includes(w) && /^(noun|verb|adj|adv|num|intj|det)$/.test(mainEntry(w)?.p)); el.innerHTML = ws.length ? `<ul class="list">${ws.map(w => { const e = mainEntry(w); return `<li class="item"><span>${sayBtn(w)}</span><span><a class="t" lang="${APP.code}" href="#/dict/${encodeURIComponent(w)}">${esc(acc(front(w, e.p, e)))}</a><span class="d">${esc(easy(w, e) || e.s[0][0])}</span></span><button data-know="${esc(w)}" aria-label="I know ${esc(w)}">I know it</button></li>`; }).join('')}</ul><p><button class="pri" data-act="addnext">Add ${ws.length > 1 ? `these ${ws.length} words` : 'this word'} to flashcards</button></p>` : '<p>You’ve started every one of the 5,000 most common words.</p>'; }
@@ -295,13 +295,13 @@ function intake() { // article sent by the bookmarklet or by Android's share men
 }
 async function offline() {
   const p = await packs(), el = $('#off'); if (!el) return; if (!p) { el.innerHTML = '<li class="item muted">This browser can’t save the app for offline use.</li>'; return; }
-  el.innerHTML = Object.entries(LANGS).map(([c, L]) => `<li class="item"><span style="flex:1"><span class="t">${L.lang}</span><span class="d">${c === CODE && p[c].length ? `Still downloading (about ${L.mb} MB). Keep this page open.` : p[c].length ? `Not on this device (about ${L.mb} MB)` : packStatus(p, c)}</span></span>${c === CODE ? '' : `<button data-pk="${c}" data-has="${p[c].length ? '' : 1}" aria-label="${p[c].length ? 'Download' : 'Remove'} ${L.lang}">${p[c].length ? 'Download' : 'Remove'}</button>`}</li>`).join('');
+  el.innerHTML = Object.entries(LANGS).map(([c, L]) => `<li class="item"><span style="flex:1"><span class="t">${flag(c)} ${L.lang}</span><span class="d">${c === CODE && p[c].length ? `Still downloading (about ${L.mb} MB). Keep this page open.` : p[c].length ? `Not on this device (about ${L.mb} MB)` : packStatus(p, c)}</span></span>${c === CODE ? '' : `<button data-pk="${c}" data-has="${p[c].length ? '' : 1}" aria-label="${p[c].length ? 'Download' : 'Remove'} ${L.lang}">${p[c].length ? 'Download' : 'Remove'}</button>`}</li>`).join('');
 }
 async function packButton(b, c) {
   if (b.dataset.has) { if (!confirm(`Remove ${LANGS[c].lang} from this device? Your progress is kept, and opening it later downloads it again.`)) return; await removePack(c); return offline(); }
   b.disabled = true; b.textContent = '0%'; try { await download(c, x => { b.textContent = Math.round(100 * x) + '%'; }); toast(`${LANGS[c].lang} now works offline`); } catch (e) { console.warn(e); toast('The download didn’t finish. Check your connection and try again.'); } offline();
 }
-async function languages() { const all = await everything(), p = await packs(); if (route[0] === 'languages') main.innerHTML = homeHtml(all, p, CODE); }
+async function home() { const all = await everything(), p = await packs(); if (pageNow === 'home') main.innerHTML = homeHtml(all, p, CODE, last); }
 
 // ---------- events ----------
 let playing = 0;
